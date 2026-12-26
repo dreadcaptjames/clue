@@ -145,6 +145,33 @@
       text-overflow: ellipsis;
     }
     .pinned-player-name.is-placeholder { color: var(--theme-faint); }
+    /* Compact marking bar paired with the locked player names while the grid is in view. */
+    .floating-mark-tools {
+      position: fixed;
+      z-index: 79;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 54px;
+      height: 54px;
+      padding: 6px 14px;
+      background: var(--theme-panel);
+      color: var(--ink);
+      border: 1px solid var(--theme-divider);
+      border-top: 0;
+      border-radius: 0 0 12px 12px;
+      box-shadow: 0 6px 18px rgba(30,27,26,.15);
+    }
+    .floating-mark-tools[hidden] { display: none; }
+    .floating-mark-tools .tools { flex-wrap: nowrap; gap: 7px; }
+    .floating-mark-tools .mark-tool { min-height: 40px; padding: 6px 10px; white-space: nowrap; }
+    .floating-mark-label { font-size: 10px; letter-spacing: .13em; font-weight: 850; white-space: nowrap; color: var(--theme-muted); }
+    @media (max-width: 760px) {
+      .floating-mark-tools { gap: 0; padding: 6px 10px; }
+      .floating-mark-label { display: none; }
+      .floating-mark-tools .mark-tool { min-width: 44px; padding: 6px 10px; }
+      .floating-mark-tools .mark-tool .glyph { font-size: 22px; }
+    }
     .sr-only { position:absolute; width:1px;height:1px; padding:0; margin:-1px;overflow:hidden; clip:rect(0,0,0,0);white-space:nowrap;border:0; }
     @media(max-width:760px) { .masthead { padding:24px 20px; } main { padding:17px 12px 70px; } .sheet-intro { padding:18px 16px; } .toolbar { padding:11px 12px; gap:7px; } .tools { gap:5px; } .toolbar-tip { display:none; } .mark-tool { padding:7px 9px; } .mark-tool .text-label { display:none; } .mark-tool .glyph { width:auto; font-size:23px; } .toolbar-label { display:none; } .clue-row th { padding-left:14px; font-size:13px; } thead th:first-child { padding-left:14px; } tbody .section-row th { padding-left:14px; } .save-indicator { min-height:20px; } .sheet-footer { padding:14px; } .seal { width:56px; height:56px; }.seal-inner { height:46px; width:46px; font-size:24px; } }
     @media (max-width:440px) { .brand-sub { max-width:270px; line-height:1.35; } .brand-title { font-size:32px; } .seal { display:none; } table { min-width:665px; } col.label-col { width:27%; } .control-panel { align-items:flex-start; } }
@@ -421,6 +448,15 @@ details summary { color:var(--theme-control-text); border-color:var(--theme-stro
     </footer>
   </main>
   <div id="pinnedPlayers" class="pinned-players" hidden aria-hidden="true"></div>
+  <div id="floatingMarkTools" class="floating-mark-tools" role="group" aria-label="Quick card marking tools" hidden>
+    <span class="floating-mark-label" aria-hidden="true">MARK A CARD</span>
+    <div class="tools">
+      <button type="button" class="mark-tool active" data-tool="x" aria-pressed="true" aria-label="Select eliminated mark" title="Eliminated"><span class="glyph" aria-hidden="true">×</span><span class="text-label" aria-hidden="true">Eliminated</span></button>
+      <button type="button" class="mark-tool" data-tool="check" aria-pressed="false" aria-label="Select confirmed mark" title="Confirmed"><span class="glyph" aria-hidden="true">✓</span><span class="text-label" aria-hidden="true">Confirmed</span></button>
+      <button type="button" class="mark-tool" data-tool="question" aria-pressed="false" aria-label="Select uncertain mark" title="Uncertain"><span class="glyph" aria-hidden="true">?</span><span class="text-label" aria-hidden="true">Maybe</span></button>
+      <button type="button" class="mark-tool" data-tool="erase" aria-pressed="false" aria-label="Select erase" title="Erase mark"><span class="glyph" aria-hidden="true">⌫</span><span class="text-label" aria-hidden="true">Erase</span></button>
+    </div>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
   (() => {
@@ -653,6 +689,7 @@ details summary { color:var(--theme-control-text); border-color:var(--theme-stro
     const sourceTable = document.getElementById('clueTable');
     const originalHead = sourceTable?.tHead;
     const fixedHeader = document.getElementById('pinnedPlayers');
+    const quickTools = document.getElementById('floatingMarkTools');
     const columns = sourceTable?.querySelector('colgroup');
     if (!scroller || !originalHead || !fixedHeader || !columns) return;
 
@@ -687,12 +724,27 @@ details summary { color:var(--theme-control-text); border-color:var(--theme-stro
       const offsetTop = parseFloat(getComputedStyle(fixedHeader).top) || 0;
       // Only pin while the clue grid passes underneath; never cover the notes.
       const show = head.bottom <= offsetTop && bounds.bottom > offsetTop + head.height;
-      if (!show) { fixedHeader.hidden = true; return; }
+      if (!show) {
+        fixedHeader.hidden = true;
+        if (quickTools) quickTools.hidden = true;
+        return;
+      }
       fixedHeader.hidden = false;
       fixedHeader.style.left = `${bounds.left}px`;
       fixedHeader.style.width = `${bounds.width}px`;
       duplicateTable.style.width = `${sourceTable.getBoundingClientRect().width}px`;
       fixedHeader.scrollLeft = scroller.scrollLeft;
+      // Keep marking controls below the names, stopping before Field Notes.
+      if (quickTools) {
+        const pinnedBottom = fixedHeader.getBoundingClientRect().bottom;
+        const showTools = bounds.bottom > pinnedBottom + 54;
+        quickTools.hidden = !showTools;
+        if (showTools) {
+          quickTools.style.left = `${bounds.left}px`;
+          quickTools.style.width = `${bounds.width}px`;
+          quickTools.style.top = `${pinnedBottom}px`;
+        }
+      }
     }
     function scheduleUpdate() {
       if (frameQueued) return;
