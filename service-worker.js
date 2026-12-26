@@ -1,4 +1,4 @@
-const CACHE='clue-ledger-app-v5';
+const CACHE='clue-ledger-app-v6';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
